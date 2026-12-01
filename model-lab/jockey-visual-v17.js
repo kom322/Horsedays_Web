@@ -28,7 +28,8 @@
  function build(M){
   const a=[],skin='#cda27e',dark='#252b31',silk='#f7f4e9';
   function shape(center,size,color,material,rotation=[0,0,0]){
-   M.emit(M.small,M.matrix(center,rotation,size),M.tint(color),a,15,material);
+   const fitted=[center[0],center[1]+.229,center[2]-.020];
+   M.emit(M.round,M.matrix(fitted,rotation,size),M.tint(color),a,15,material);
   }
   function strip(start,end,width,color,material){
    const d=end.map((v,i)=>v-start[i]),len=Math.hypot(...d),mid=start.map((v,i)=>(v+end[i])*.5);
