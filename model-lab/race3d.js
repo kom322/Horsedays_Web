@@ -197,7 +197,9 @@ const hdWidth=hdProfile.widthMeters;
 const hdVenue=hdFrame.venue;
 const hdTokyo=hdVenue==='東京';
 const HD_VISUAL_SCALE=1; // A virtual metre is now one WebGL model unit, preserving horse/course proportions.
-D.setCourseDimensions({...hdProfile,scale:HD_VISUAL_SCALE});
+// v18's math module has fixed course dimensions. Keep its geometry and camera
+// in sync; only newer math modules expose the optional dimension setter.
+if(typeof D.setCourseDimensions==='function')D.setCourseDimensions({...hdProfile,scale:HD_VISUAL_SCALE});
 const world=[],signs=[],nearRail=[],stands=[],trackEdge=hdWidth/(2*HD_VISUAL_SCALE),innerEdge=-trackEdge-24/HD_VISUAL_SCALE,innerRail=-trackEdge-6/HD_VISUAL_SCALE,railPosts=512;
 object(world,M.cube,[0,-.06,0],[3600,.03,3600],'#577b39');
 function band(a,b,c1,c2,steps=512){for(let i=0;i<steps;i++){const t=i*D.L/steps,u=(i+1)*D.L/steps,p=D.course(t,a),q=D.course(u,a),r=D.course(u,b),s=D.course(t,b);quad(world,[[p.x,.015,p.z],[q.x,.015,q.z],[r.x,.015,r.z],[s.x,.015,s.z]],i%12<6?c1:c2);}}
@@ -291,10 +293,21 @@ const riderTagV16=document.createElement('div');riderTagV16.id='rider-tag-v16';
 riderTagV16.setAttribute('aria-live','off');
 riderTagV16.style.cssText='position:absolute;right:9px;bottom:11px;z-index:9;background:rgba(9,31,25,.76);border:1px solid #c8d7c660;border-radius:7px;padding:5px 9px;color:#fff8dc;font:600 11px/1.35 system-ui,sans-serif;pointer-events:none;max-width:64%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
 stage.append(riderTagV16);
-const hdTop3=document.createElement('div');
-hdTop3.id='horse-days-top-three';hdTop3.setAttribute('aria-label','レース先頭3頭の動き');
-hdTop3.style.cssText='font:600 12px/1.5 system-ui,sans-serif;color:#f4e4ac;padding:7px 11px;background:rgba(12,24,20,.88);border-radius:8px;margin:6px 0;word-break:keep-all';
-(document.querySelector('.field-position')||document.querySelector('main')).prepend(hdTop3);
+const hdTop3=document.createElement('ol');
+hdTop3.id='horse-days-top-three';
+hdTop3.setAttribute('aria-label','先頭3頭と先頭からの距離');
+document.querySelector('.field-position').before(hdTop3);
+const leaders=Array.from({length:3},(_,index)=>{
+ const item=document.createElement('li');
+ const rank=document.createElement('b'),name=document.createElement('span'),gap=document.createElement('small');
+ rank.textContent=(index+1)+'位';
+ item.append(rank,name,gap);
+ item.hidden=true;
+ hdTop3.append(item);
+ return {item,name,gap};
+});
+const trackDescription=$('track-description');
+if(trackDescription)setText(trackDescription,hdProfile.label+'／代表幅'+hdWidth+'m');
 let hdLastTop3=-10000;
 
 voiceButton.onclick=()=>{speech.activate();setText(voiceButton,speech.label());};
@@ -343,12 +356,16 @@ if(LIVE){
 }
 
 if(now-hdLastTop3>350){
- const top=rows.slice(0,3);const leader=top[0];
- const names=top.map((r,i)=>{
-  const gap=i===0?'先頭':('+'+Math.max(0,(leader.actualRan??leader.ran)-(r.actualRan??r.ran)).toFixed(1)+'m');
-  return (i+1)+'位 '+r.number+'番 '+r.name+' '+gap;
+ leaders.forEach(({item,name,gap},index)=>{
+  const runner=rows[index];
+  item.hidden=!runner;
+  if(!runner)return;
+  const first=rows[0];
+  const distance=Math.max(0,(first.actualRan??first.ran)-(runner.actualRan??runner.ran));
+  setText(name,runner.number+'番 '+runner.name);
+  setText(gap,index===0?'先頭':'+'+distance.toFixed(1)+'m');
  });
- hdTop3.textContent=hdProfile.label+'／代表幅'+hdWidth+'m　'+names.join('  ｜  ');
+
  hdLastTop3=now;
 }
 const gaits=gallopMotion.update(rows,elapsed);
@@ -403,7 +420,7 @@ if(LIVE && hdFallSites.size){
 }
 dissolve.draw(now,w,h,dissolveCut);
 const overlay=$('course-labels');if(overlay.width!==w||overlay.height!==h){overlay.width=w;overlay.height=h;}lc.setTransform(dpr,0,0,dpr,0,0);lc.clearRect(0,0,rect.width,rect.height);for(const mark of marks){if(mark.sign.hidden)continue;const q=D.project(vp,[mark.x,4.8,mark.z],rect.width,rect.height);if(!q.visible||q.depth>150)continue;lc.font='bold '+D.clamp(300/q.depth,8,16)+'px system-ui';lc.textAlign='center';lc.strokeStyle='#70602a';lc.lineWidth=2;lc.fillStyle='#ffe16d';lc.strokeText(String(mark.rem),q.x,q.y);lc.fillText(String(mark.rem),q.x,q.y);}
-if(LIVE)moments.drawOwner(lc,rows,vp,rect,sceneProject);
+if(LIVE)moments.drawOwner(lc,rows,vp,rect,D.project);
 fieldPositions.draw(rows,D.frames,focus,cueNumber,elapsed);
 if(now-lastHud>=100){lastHud=now;
 $('time').textContent='時計 '+Math.floor(Math.max(0,elapsed-(LIVE?0:1))/60)+':'+(Math.max(0,elapsed-(LIVE?0:1))%60).toFixed(1).padStart(4,'0');$('remaining').textContent=lead.finished?(rows.every(r=>r.finished)?'全馬ゴール':rows.filter(r=>r.finished).length+'/'+rows.length+'頭ゴール'):'残り '+Math.max(0,Math.round(LIVE?LIVE.feed.current.distance-lead.actualRan:2000-lead.ran))+'m';$('progress').style.width=Math.min(100,lead.progress*100)+'%';$('shot').textContent=view.label;$('seek').value=elapsed;if(LIVE){const s=LIVE.feed.sample(performance.now());if(Array.isArray(s.elevation)&&s.elevation.length>1){elevation.profile={distance:s.distance,points:s.elevation.map(p=>[p.distance,p.height])};const r=rows.find(r=>r.number===focus)||lead;elevation.draw({...r,ran:r.actualRan},!!focus);}coursePosition.draw(s,focus);}else {elevation.draw(rows.find(r=>r.number===focus)||lead,!!focus);coursePosition.drawDemo(rows,D,focus);}
@@ -434,6 +451,7 @@ if(LIVE?.feed.current.endsBroadcast&&rows.every(r=>r.finished||r.fallen)){
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(LIVE)LIVE.command(3);$('error').hidden=false;$('error').textContent='立体表示が停止しました。再読み込みしてください。';});document.addEventListener('visibilitychange',()=>last=0);
 requestAnimationFrame(draw);
 })().catch(e=>{document.getElementById('error').hidden=false;document.getElementById('error').textContent='表示を開けませんでした。再読み込みしてください。';if(window.HorseDaysLiveRace)parent.postMessage({type:'horse-days-race-fallback'},location.origin);console.error(e);});
+
 
 
 
