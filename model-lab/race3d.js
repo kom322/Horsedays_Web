@@ -372,7 +372,7 @@ const gaits=gallopMotion.update(rows,elapsed);
 if(LIVE&&runnerButtons.length!==rows.length){$('field').replaceChildren();runnerButtons.length=0;for(let i=0;i<rows.length;i++){const b=document.createElement('button');const number=i+1;b.onclick=()=>{focus=number;};$('field').append(b);runnerButtons.push(b);}}
 // Follow the visible leader from the final turn to the line.
 const crowd=LIVE&&parent.HorseDaysRaceCrowd;if(crowd){const {corner}=LIVE.feed.current,start=D.clamp(corner,0,.999),p=(rows[0].progress-start)/(1-start);crowd.setPresentation(p>=0&&!rows[0].finished,Math.max(0,Math.min(1,p)));}
-const lead=rows[0],rect=canvas.getBoundingClientRect(),view=director.view(elapsed,rows,mode,focus,rect.width/rect.height,LIVE?LIVE.feed.current.goalCountdown??null:null,cueNumber),dpr=Math.min(devicePixelRatio||1,2.5),w=Math.round(rect.width*dpr),h=Math.round(rect.height*dpr);if(!w||!h)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+const lead=rows[0],rect=canvas.getBoundingClientRect(),view=director.view(elapsed,rows,mode,focus,rect.width/rect.height,LIVE?LIVE.feed.current.goalCountdown??null:null,cueNumber,LIVE?.feed.current),dpr=Math.min(devicePixelRatio||1,2.5),w=Math.round(rect.width*dpr),h=Math.round(rect.height*dpr);if(!w||!h)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
 // Hold the shot through approach/pass; scan the field without cutting on each spoken name.
 const dissolveCut=view.cut&&lastFrameTime>=0&&elapsed-lastFrameTime>=0&&elapsed-lastFrameTime<.5;
 cameraEye=view.eye.slice();cameraTarget=view.target.slice();
@@ -451,6 +451,7 @@ if(LIVE?.feed.current.endsBroadcast&&rows.every(r=>r.finished||r.fallen)){
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(LIVE)LIVE.command(3);$('error').hidden=false;$('error').textContent='立体表示が停止しました。再読み込みしてください。';});document.addEventListener('visibilitychange',()=>last=0);
 requestAnimationFrame(draw);
 })().catch(e=>{document.getElementById('error').hidden=false;document.getElementById('error').textContent='表示を開けませんでした。再読み込みしてください。';if(window.HorseDaysLiveRace)parent.postMessage({type:'horse-days-race-fallback'},location.origin);console.error(e);});
+
 
 
 

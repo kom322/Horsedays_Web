@@ -57,33 +57,24 @@
       const q = project(vp, [horse.x, 2.95, horse.z], rect.width, rect.height);
       if (!Number.isFinite(q.x) || !Number.isFinite(q.y) || q.depth <= 0) return;
       const w = rect.width, h = rect.height;
+      // A small pin identifies the owned runner; horse names and ranks already
+      // have their own commentary and position displays. Never pin an offscreen
+      // horse to the edge, where it would appear to mark a different runner.
+      if (q.x < 12 || q.x > w - 12 || q.y < 20 || q.y > h - 8) return;
       ctx.save();
-      ctx.font = 'bold 13px system-ui,-apple-system,"Noto Sans JP",sans-serif';
-      const maxName = horse.name && horse.name.length > 10 ? horse.name.slice(0, 10) + '…' : (horse.name || '');
-      const label = '自分の馬  ' + horse.number + '番 ' + maxName + '  ' + horse.rank + '位';
-      const boxWidth = Math.min(w - 20, Math.max(124, Math.ceil(ctx.measureText(label).width) + 23));
-      const x = clamp(q.x, boxWidth / 2 + 10, w - boxWidth / 2 - 10);
-      const y = clamp(q.y - 52, 52, h - 42);
-      const left = x - boxWidth / 2;
-      const offscreen = q.x < 0 || q.x > w || q.y < 0 || q.y > h;
-      // A shadowed yellow pin stays legible over turf, dirt and similarly coloured silks.
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(12,24,16,.95)';
-      ctx.fillStyle = 'rgba(255,231,57,.96)';
+      ctx.fillStyle = 'rgba(247,223,155,.88)';
+      ctx.strokeStyle = 'rgba(20,37,28,.75)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(x - 10, y + 15); ctx.lineTo(x + 10, y + 15); ctx.lineTo(x, y + 31); ctx.closePath();
+      ctx.moveTo(q.x - 4, q.y - 10);
+      ctx.lineTo(q.x + 4, q.y - 10);
+      ctx.lineTo(q.x, q.y - 4);
+      ctx.closePath();
       ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(16,33,23,.91)';
-      ctx.fillRect(left, y - 14, boxWidth, 29);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#ffe739';
-      ctx.strokeRect(left, y - 14, boxWidth, 29);
-      ctx.fillStyle = '#ffe739';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(offscreen ? '◀ ' + label : label, x, y + 1, boxWidth - 10);
       ctx.restore();
+
     }
   }
   return {Moments};
 });
+
